@@ -53,7 +53,10 @@ class CocTtsService : TextToSpeechService() {
         synchronized(lock) { active?.set(true); active = cancelled }
         try {
             if (onIsLanguageAvailable(request.language, request.country, request.variant) < TextToSpeech.LANG_AVAILABLE) {
-                if (!cancelled.get()) callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)
+                if (!cancelled.get()) callback.error(
+                    if (onIsLanguageAvailable(request.language, request.country, request.variant) == TextToSpeech.LANG_MISSING_DATA)
+                        TextToSpeech.ERROR_NOT_INSTALLED_YET else TextToSpeech.ERROR_INVALID_REQUEST
+                )
                 return
             }
             if (!request.voiceName.isNullOrEmpty() && request.voiceName != voiceName) {
@@ -62,6 +65,10 @@ class CocTtsService : TextToSpeechService() {
             }
             OfflineSynthesisSession.run(pack, approvedManifest, request.charSequenceText,
                 (request.speechRate / 100f).coerceIn(0.5f, 2f), callback, cancelled)
+        } catch (e: Exception) {
+            if (!cancelled.get()) callback.error(TextToSpeech.ERROR_SYNTHESIS)
+        } catch (e: LinkageError) {
+            if (!cancelled.get()) callback.error(TextToSpeech.ERROR_SERVICE)
         } finally {
             synchronized(lock) { if (active === cancelled) active = null }
         }
