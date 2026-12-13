@@ -26,3 +26,8 @@
 - Chưa đạt gate V0.2, chưa chuyển V0.3.
 
 Giữ package com.cocpro.tts. Xem docs/V1-acceptance.md cho tiêu chí chính thức.
+
+### 19:17 — V0.2
+- CI success for 19b00db: https://github.com/Cocpro86/coc-pro-tts-android/actions/runs/49102939878
+- 895be9e adds request-scoped OfflineSynthesisSession bridging verified runtime, text segments and Android PCM callback with cancellation. Not yet called by CocTtsService; no approved model manifest yet. New build pending verification.
+- V0.3 remains mandatory: real reference-conditioned Vietnamese generation offline, not fixed-speaker VITS or pitch shifting. No model redistribution or release until license and checksums are verified.
