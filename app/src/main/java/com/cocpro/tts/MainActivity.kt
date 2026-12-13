@@ -9,7 +9,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
-import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -18,6 +17,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Local control panel. The model storage is functional, but imported assets are
@@ -37,7 +37,7 @@ class MainActivity : Activity() {
     private lateinit var speedLabel: TextView
     private lateinit var speedBar: SeekBar
     private val prefs by lazy { getSharedPreferences("voice-control", MODE_PRIVATE) }
-    private var busy = false
+    private val busy: Boolean get() = importing.get()
     private var pending: ImportSpec? = null
     private data class ImportSpec(val pack: String, val name: String, val sha: String, val bytes: Long)
 
@@ -106,14 +106,19 @@ class MainActivity : Activity() {
         sizeField = field(assets, "Dung lượng chính xác (byte)", InputType.TYPE_CLASS_NUMBER).apply { setText(savedInstanceState?.getString("bytes").orEmpty()) }
         importButton = action(assets, "Chọn tệp và xác minh") { chooseAsset() }
         inventory = text(assets, "", 14f)
+        action(assets, "Làm mới danh sách") { refreshInventory() }
         clearButton = action(assets, "Xóa toàn bộ tệp mô hình") {
             AlertDialog.Builder(this)
                 .setTitle("Xóa kho tệp cục bộ?")
                 .setMessage("Chỉ xóa bản sao của ứng dụng, không xóa tệp nguồn.")
                 .setNegativeButton("Hủy", null)
                 .setPositiveButton("Xóa") { _, _ ->
+                    if (!importing.compareAndSet(false, true)) {
+                        status.text = "Đang nhập tệp, chưa thể xóa kho."
+                        return@setPositiveButton
+                    }
                     val root = File(filesDir, "voice-packs")
-                    val ok = !root.exists() || root.deleteRecursively()
+                    val ok = try { !root.exists() || root.deleteRecursively() } finally { importing.set(false) }
                     refreshInventory()
                     status.text = if (ok) "Đã xóa kho tệp." else "Không xóa hết được tệp."
                 }.show()
@@ -205,7 +210,7 @@ class MainActivity : Activity() {
         pending = null
         val uri = data?.data
         if (resultCode != RESULT_OK || spec == null || uri == null || busy) return
-        busy = true
+        if (!importing.compareAndSet(false, true)) return
         importButton.isEnabled = false
         clearButton.isEnabled = false
         status.text = "Đang xác minh kích thước và SHA-256..."
@@ -218,8 +223,8 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 "Không nhập được tệp. Kiểm tra nguồn, dung lượng, checksum và bộ nhớ."
             }
+            importing.set(false)
             runOnUiThread {
-                busy = false
                 if (!isDestroyed) {
                     importButton.isEnabled = true
                     refreshInventory()
@@ -239,6 +244,7 @@ class MainActivity : Activity() {
         inventory.text = String.format(Locale.US, "%d tệp · %.2f MiB\n", files.size, total / 1048576.0) +
             files.sortedBy { it.path }.take(30).joinToString("\n") { (it.parentFile?.name ?: "") + "/" + it.name } +
             if (files.size > 30) "\n… và các tệp khác" else ""
+        importButton.isEnabled = !busy
         clearButton.isEnabled = !busy && files.isNotEmpty()
     }
 
@@ -257,5 +263,8 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
-    companion object { private const val PICK_ASSET = 4001 }
+    companion object {
+        private const val PICK_ASSET = 4001
+        private val importing = AtomicBoolean(false)
+    }
 }
