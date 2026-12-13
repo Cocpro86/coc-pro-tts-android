@@ -33,13 +33,23 @@ jobs:
         run: |
           set -eu
           mkdir -p app/libs
-          gh api repos/k2-fsa/sherpa-onnx/releases/tags/v2.0.4 > /tmp/sherpa-release.json
-          DIGEST=$(jq -er '.assets[] | select(.name == "sherpa-onnx-2.0.4.aar") | .digest | select(type == "string" and startswith("sha256:")) | sub("^sha256:"; "")' /tmp/sherpa-release.json)
-          test "${#DIGEST}" -eq 64
+          # Pin the digest independently of mutable release metadata.
+          DIGEST=1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc
           gh release download v2.0.4 --repo k2-fsa/sherpa-onnx --pattern sherpa-onnx-2.0.4.aar --dir app/libs
           printf '%s  %s\n' "$DIGEST" app/libs/sherpa-onnx-2.0.4.aar | sha256sum -c -
       - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: |
+          for attempt in 1 2 3; do
+            if gradle --no-daemon :app:assembleDebug > /tmp/coc-build.log 2>&1; then
+              cat /tmp/coc-build.log
+              exit 0
+            fi
+            cat /tmp/coc-build.log
+            if ! grep -Eq "429|Too Many Requests" /tmp/coc-build.log || [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep $((attempt * 30))
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: coc-pro-tts-v0.2.0-dev-debug
