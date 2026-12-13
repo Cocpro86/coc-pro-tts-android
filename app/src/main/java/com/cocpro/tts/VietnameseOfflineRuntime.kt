@@ -41,8 +41,8 @@ internal class VietnameseOfflineRuntime private constructor(private val engine: 
     }
 
     companion object {
-        fun open(verifiedPack: File): VietnameseOfflineRuntime {
-            val root = verifiedPack.canonicalFile
+        fun open(pack: File, trustedManifest: List<VerifiedVoicePack.Asset>): VietnameseOfflineRuntime {
+            val root = VerifiedVoicePack.verify(pack, trustedManifest)
             require(root.isDirectory)
             fun asset(name: String): String {
                 val file = File(root, name).canonicalFile
