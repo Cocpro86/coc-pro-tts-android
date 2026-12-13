@@ -11,8 +11,8 @@ android {
         applicationId = "com.cocpro.tts"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-alpha"
+        versionCode = 2
+        versionName = "0.2.0-dev"
     }
 
     buildTypes {
@@ -27,4 +27,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+// Obtain this exact AAR from the official release, verified by CI before build.
+dependencies {
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
 }
