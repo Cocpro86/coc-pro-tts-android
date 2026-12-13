@@ -27,10 +27,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
+      - name: Fetch and verify Sherpa-ONNX Android runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p app/libs
+          gh api repos/k2-fsa/sherpa-onnx/releases/tags/v2.0.4 > /tmp/sherpa-release.json
+          DIGEST=$(jq -er '.assets[] | select(.name == "sherpa-onnx-2.0.4.aar") | .digest | select(type == "string" and startswith("sha256:")) | sub("^sha256:"; "")' /tmp/sherpa-release.json)
+          test "${#DIGEST}" -eq 64
+          gh release download v2.0.4 --repo k2-fsa/sherpa-onnx --pattern sherpa-onnx-2.0.4.aar --dir app/libs
+          printf '%s  %s\n' "$DIGEST" app/libs/sherpa-onnx-2.0.4.aar | sha256sum -c -
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: coc-pro-tts-v0.1.0-alpha-debug
+          name: coc-pro-tts-v0.2.0-dev-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
