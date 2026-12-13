@@ -15,3 +15,6 @@ Không phát hành V1 chỉ vì build thành công. Không giả lập TTS bằn
 - [ ] APK ký phát hành, checksum, hướng dẫn tiếng Việt, thông báo giấy phép.
 
 Hiện trạng: V0.1 build CI thành công; chưa có xác nhận thiết bị, runtime giọng Việt, cloning hay máy chủ AI. Các mục trên là tiêu chí chưa đạt, không phải tính năng đã triển khai.
+
+## Điều chỉnh nghiệm thu 13/12/2026
+Theo yêu cầu chủ dự án, kiểm thử trên điện thoại thật được hoãn. V1.0 phải ghi rõ chưa kiểm thử thiết bị; vẫn yêu cầu runtime thật, giấy phép, build CI và kiểm thử tự động khả thi. Không đánh dấu các chức năng chưa triển khai là hoàn thành.
