@@ -112,6 +112,60 @@ internal object NanoReferenceAudio {
         }
     }
 
+    /**
+     * Bounded local heuristic: prefer sustained audible samples with low clipping.
+     * It is not voice activity detection, speech recognition or noise removal.
+     */
+    fun autoSelect(source: File, durationMs: Long): FloatArray {
+        require(durationMs >= 3000) { "Mẫu phải dài ít nhất 3 giây" }
+        val duration = durationMs / 1000.0
+        val last = (duration - 5.0).coerceAtLeast(0.0)
+        val offsets = (0..4).map { last * it / 4.0 }.distinct()
+        var best: FloatArray? = null
+        var bestScore = Double.NEGATIVE_INFINITY
+        var lastError: Exception? = null
+        for (offset in offsets) {
+            check(!Thread.currentThread().isInterrupted) { "Đã hủy" }
+            try {
+                val pcm = decode(source, offset, 5)
+                val score = scoreReference(pcm)
+                if (score > bestScore) {
+                    best = pcm
+                    bestScore = score
+                }
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        val result = best ?: throw IllegalArgumentException("Không giải mã được đoạn mẫu", lastError)
+        require(bestScore.isFinite()) { "Mẫu quá nhỏ hoặc im lặng. Hãy chọn tệp có giọng nói rõ." }
+        return result
+    }
+
+    private fun scoreReference(pcm: FloatArray): Double {
+        var active = 0
+        var frames = 0
+        var clipped = 0
+        var totalEnergy = 0.0
+        // 20 ms windows at 24 kHz.
+        for (start in pcm.indices step 480) {
+            val end = minOf(start + 480, pcm.size)
+            var energy = 0.0
+            for (i in start until end) {
+                val v = pcm[i].toDouble()
+                energy += v * v
+                if (kotlin.math.abs(v) >= 0.98) clipped++
+            }
+            if (kotlin.math.sqrt(energy / (end - start)) >= 0.012) active++
+            totalEnergy += energy
+            frames++
+        }
+        val rms = kotlin.math.sqrt(totalEnergy / pcm.size)
+        if (rms < 0.003 || active == 0) return Double.NEGATIVE_INFINITY
+        return active.toDouble() / frames + minOf(rms, 0.15) * 2 -
+            4.0 * clipped / pcm.size
+    }
+
     fun writeWav(target: File, pcm: FloatArray) {
         require(pcm.size in 72000..192000)
         val tmp = File.createTempFile("nano-", ".part", requireNotNull(target.parentFile))
