@@ -35,7 +35,6 @@ class MainActivity : Activity() {
     private lateinit var remove: Button
     private lateinit var prepare: Button
     private lateinit var previewClip: Button
-    private lateinit var startOffset: EditText
     private var player: MediaPlayer? = null
     private val worker = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("nano-reference", MODE_PRIVATE) }
@@ -99,14 +98,8 @@ class MainActivity : Activity() {
         add(name)
         label("▯  Xử lý trực tiếp trên điện thoại", 14f, pale)
         preview = button("Nghe mẫu gốc", false) { sampleFile()?.let { playSample(it) } }
-        label("Vị trí bắt đầu mẫu (giây)", 14f, pale)
-        startOffset = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
-            setText("0"); setTextColor(pale); background = rounded(panel)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-        }
-        add(startOffset)
-        prepare = button("Chuẩn hóa mẫu 5 giây · 24 kHz", false) { prepareReference() }
+        prepare = button("TỰ ĐỘNG CHUẨN BỊ MẪU GIỌNG", true) { prepareReference() }
+        label("Không cần cắt MP3: ứng dụng tự chọn đoạn mẫu khoảng 5 giây.", 13f, muted)
         previewClip = button("Nghe đoạn mẫu đã chuẩn hóa", false) { clipFile()?.let { playSample(it) } }
         button("Làm mới trạng thái", false) { refresh() }
         remove = button("Xóa mẫu cục bộ", false) {
@@ -125,10 +118,11 @@ class MainActivity : Activity() {
                     status.text = "Đã xóa bản sao cục bộ."
                 }.show()
         }
-        button("TẠO GIỌNG AI NGOẠI TUYẾN", true) {
-            status.text = "Chưa thể tạo giọng: runtime VieNeu-TTS Nano Android chưa được tích hợp."
-        }.isEnabled = false
-        status = label("Bản thử nghiệm: nhập và nghe mẫu, chưa nhân bản AI.", 14f, gold)
+        button("Tạo giọng AI · chưa có runtime", false) {}.apply {
+            isEnabled = false
+            alpha = 0.48f
+        }
+        status = label("Bản thử nghiệm: tự chuẩn bị mẫu, chưa nhân bản AI.", 14f, gold)
         button("Mở cài đặt giọng đọc Android", false) {
             try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
             catch (_: android.content.ActivityNotFoundException) { status.text = "Thiết bị không hỗ trợ màn hình này." }
@@ -160,7 +154,7 @@ class MainActivity : Activity() {
     private fun refresh() {
         val file = sampleFile()
         val duration = prefs.getLong("duration", 0)
-        sampleLabel.text = if (file == null) "Chưa chọn mẫu. Nên dùng đoạn nói rõ 3–8 giây."
+        sampleLabel.text = if (file == null) "Chưa chọn mẫu. Nhập MP3 nguyên bản từ 3 giây trở lên."
             else prefs.getString("display", "Mẫu giọng") + " · " + (duration / 1000.0) + " giây"
         select.isEnabled = !busy; preview.isEnabled = !busy && file != null; remove.isEnabled = !busy && file != null
         prepare.isEnabled = !busy && file != null
@@ -210,8 +204,7 @@ class MainActivity : Activity() {
                 check(prefs.edit().putString("id", id).putString("display", display.take(200))
                     .putString("name", voiceName).putLong("duration", duration).commit()) { "Không lưu được thông tin mẫu." }
                 previous?.let { File(dir, it.nameWithoutExtension + ".wav").delete(); it.delete() }
-                if (duration > 8000) "Đã lưu mẫu. Cần cắt đoạn rõ 3–8 giây trước khi nhân bản."
-                else "Đã lưu mẫu cục bộ. Chưa tạo giọng AI."
+                "Đã lưu mẫu. Nghe mẫu gốc rồi bấm tự động chuẩn bị. Không cần cắt thủ công."
             } catch (e: Exception) {
                 target.delete()
                 "Không nhập được mẫu: " + (e.message ?: "lỗi đọc tệp")
@@ -227,19 +220,16 @@ class MainActivity : Activity() {
     private fun prepareReference() {
         val source = sampleFile() ?: return
         val target = clipFile() ?: return
-        val start = startOffset.text.toString().toDoubleOrNull()
-        val duration = prefs.getLong("duration", 0) / 1000.0
-        if (start == null || !start.isFinite() || start < 0 || start + 3 > duration) {
-            status.text = "Chọn vị trí còn ít nhất 3 giây âm thanh."; return
-        }
+        val duration = prefs.getLong("duration", 0)
+        if (!consent.isChecked) { status.text = "Xác nhận quyền sử dụng mẫu giọng."; return }
         if (!processing.compareAndSet(false, true)) return
-        stopPlayback(); refresh(); status.text = "Đang giải mã mẫu trên điện thoại..."
+        stopPlayback(); refresh(); status.text = "Đang tự chọn đoạn mẫu trên điện thoại..."
         worker.execute {
             val result = try {
-                val pcm = NanoReferenceAudio.decode(source, start)
+                val pcm = NanoReferenceAudio.autoSelect(source, duration)
                 NanoReferenceAudio.writeWav(target, pcm)
-                "Đã chuẩn hóa mẫu PCM 24 kHz mono. Chưa tạo hồ sơ AI."
-            } catch (e: Exception) { "Lỗi chuẩn hóa: " + (e.message ?: "không rõ") }
+                "Đã tự chọn và chuẩn hóa đoạn mẫu. Bấm nghe mẫu đã chuẩn hóa; chưa tạo giọng AI."
+            } catch (e: Exception) {  "Không tự chuẩn bị được mẫu: " + (e.message ?: "không rõ") }
             finally { processing.set(false) }
             runOnUiThread { if (!isDestroyed) { refresh(); status.text = result } }
         }
