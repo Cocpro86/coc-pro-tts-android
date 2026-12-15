@@ -21,3 +21,8 @@ Use authorized local files; do not upload voice recordings or generated outputs 
 
 ## Status
 UI/reference import code and reference test script added; CI and actual reference inference not yet verified. Nano Android runtime and model download are not implemented. No V1.0 release. Existing V0.2 service stays fail-closed with no approved pack.
+
+## Android preprocessing update
+- Commit 20031d2 built successfully in run 49589661979; artifact 16903553512 is an internal debug APK with reference UI only.
+- NanoReferenceAudio decodes a bounded reference clip via MediaExtractor/MediaCodec, downmixes to mono, linearly resamples to 24 kHz and atomically writes PCM WAV. The UI selects the starting position and previews the prepared reference. This is preparation, not cloning. Verify MP3/WAV decoder support, SDK resampling parity and lifecycle behavior on Android before release.
+- SDK model card confirms reference-conditioned synthesis in Python, not a ready Android SDK: https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Nano . Native inference, model installer, speaker/style tokens, Vietnamese text frontend and TTS service integration remain required. No official V1.0 APK yet.
