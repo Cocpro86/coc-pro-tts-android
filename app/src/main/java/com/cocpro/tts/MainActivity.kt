@@ -10,15 +10,14 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
-import android.view.Gravity
 import android.view.View
 import android.widget.*
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(17, 30, 42)
@@ -34,11 +33,14 @@ class MainActivity : Activity() {
     private lateinit var select: Button
     private lateinit var preview: Button
     private lateinit var remove: Button
+    private lateinit var prepare: Button
+    private lateinit var previewClip: Button
+    private lateinit var startOffset: EditText
     private var player: MediaPlayer? = null
     private val worker = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("nano-reference", MODE_PRIVATE) }
     private val dir by lazy { File(filesDir, "nano-reference").apply { mkdirs() } }
-    private var busy = false
+    private val busy: Boolean get() = processing.get()
     private fun dp(v: Int) = (v * resources.displayMetrics.density + .5f).toInt()
     private fun rounded(color: Int, stroke: Int? = null) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(12).toFloat()
@@ -96,15 +98,28 @@ class MainActivity : Activity() {
         }
         add(name)
         label("▯  Xử lý trực tiếp trên điện thoại", 14f, pale)
-        preview = button("Nghe mẫu gốc", false) { playSample() }
+        preview = button("Nghe mẫu gốc", false) { sampleFile()?.let { playSample(it) } }
+        label("Vị trí bắt đầu mẫu (giây)", 14f, pale)
+        startOffset = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText("0"); setTextColor(pale); background = rounded(panel)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        add(startOffset)
+        prepare = button("Chuẩn hóa mẫu 5 giây · 24 kHz", false) { prepareReference() }
+        previewClip = button("Nghe đoạn mẫu đã chuẩn hóa", false) { clipFile()?.let { playSample(it) } }
+        button("Làm mới trạng thái", false) { refresh() }
         remove = button("Xóa mẫu cục bộ", false) {
             AlertDialog.Builder(this).setTitle("Xóa mẫu giọng?").setMessage("Không xóa tệp MP3 gốc.")
                 .setNegativeButton("Hủy", null).setPositiveButton("Xóa") { _, _ ->
+                    if (busy) { status.text = "Đang xử lý mẫu."; return@setPositiveButton }
                     stopPlayback()
                     val file = sampleFile()
+                    val clip = clipFile()
                     if (file != null && file.exists() && !file.delete()) {
                         status.text = "Không thể xóa mẫu."; return@setPositiveButton
                     }
+                    clip?.delete()
                     prefs.edit().clear().commit()
                     refresh()
                     status.text = "Đã xóa bản sao cục bộ."
@@ -148,6 +163,8 @@ class MainActivity : Activity() {
         sampleLabel.text = if (file == null) "Chưa chọn mẫu. Nên dùng đoạn nói rõ 3–8 giây."
             else prefs.getString("display", "Mẫu giọng") + " · " + (duration / 1000.0) + " giây"
         select.isEnabled = !busy; preview.isEnabled = !busy && file != null; remove.isEnabled = !busy && file != null
+        prepare.isEnabled = !busy && file != null
+        previewClip.isEnabled = !busy && clipFile()?.isFile == true
     }
     @Deprecated("Legacy Activity result API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -155,7 +172,8 @@ class MainActivity : Activity() {
         val uri = data?.data ?: return
         if (requestCode != PICK || resultCode != RESULT_OK || busy || !consent.isChecked) return
         stopPlayback()
-        busy = true; refresh(); status.text = "Đang kiểm tra mẫu âm thanh..."
+        if (!processing.compareAndSet(false, true)) return
+        refresh(); status.text = "Đang kiểm tra mẫu âm thanh..."
         val voiceName = name.text.toString().trim().ifEmpty { "Giọng đọc cá nhân" }
         val app = applicationContext
         val previous = sampleFile()
@@ -191,22 +209,42 @@ class MainActivity : Activity() {
                 android.system.Os.rename(tmp.absolutePath, target.absolutePath)
                 check(prefs.edit().putString("id", id).putString("display", display.take(200))
                     .putString("name", voiceName).putLong("duration", duration).commit()) { "Không lưu được thông tin mẫu." }
-                previous?.delete()
+                previous?.let { File(dir, it.nameWithoutExtension + ".wav").delete(); it.delete() }
                 if (duration > 8000) "Đã lưu mẫu. Cần cắt đoạn rõ 3–8 giây trước khi nhân bản."
                 else "Đã lưu mẫu cục bộ. Chưa tạo giọng AI."
             } catch (e: Exception) {
                 target.delete()
                 "Không nhập được mẫu: " + (e.message ?: "lỗi đọc tệp")
             } finally { tmp.delete() }
+            processing.set(false)
             runOnUiThread {
-                busy = false
                 if (!isDestroyed) { refresh(); status.text = result }
             }
         }
     }
     private fun stopPlayback() { player?.release(); player = null }
-    private fun playSample() {
-        val file = sampleFile() ?: return
+    private fun clipFile(): File? = sampleFile()?.let { File(dir, it.nameWithoutExtension + ".wav") }
+    private fun prepareReference() {
+        val source = sampleFile() ?: return
+        val target = clipFile() ?: return
+        val start = startOffset.text.toString().toDoubleOrNull()
+        val duration = prefs.getLong("duration", 0) / 1000.0
+        if (start == null || !start.isFinite() || start < 0 || start + 3 > duration) {
+            status.text = "Chọn vị trí còn ít nhất 3 giây âm thanh."; return
+        }
+        if (!processing.compareAndSet(false, true)) return
+        stopPlayback(); refresh(); status.text = "Đang giải mã mẫu trên điện thoại..."
+        worker.execute {
+            val result = try {
+                val pcm = NanoReferenceAudio.decode(source, start)
+                NanoReferenceAudio.writeWav(target, pcm)
+                "Đã chuẩn hóa mẫu PCM 24 kHz mono. Chưa tạo hồ sơ AI."
+            } catch (e: Exception) { "Lỗi chuẩn hóa: " + (e.message ?: "không rõ") }
+            finally { processing.set(false) }
+            runOnUiThread { if (!isDestroyed) { refresh(); status.text = result } }
+        }
+    }
+    private fun playSample(file: File) {
         stopPlayback()
         try {
             player = MediaPlayer().apply {
@@ -240,5 +278,8 @@ class MainActivity : Activity() {
             }
         }
     }
-    companion object { private const val PICK = 4012 }
+    companion object {
+        private const val PICK = 4012
+        private val processing = AtomicBoolean(false)
+    }
 }
