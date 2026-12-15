@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Cóc Pro TTS (Alpha)</string>
-    <string name="status_title">Cóc Pro TTS · V0.1.0 Alpha</string>
-    <string name="status_message">Đã đăng ký dịch vụ TTS hệ thống. Chưa tích hợp mô hình giọng Việt, vì vậy bản này chưa thể đọc văn bản.</string>
+    <string name="app_name">Cóc Pro Voice</string>
+    <string name="status_title">Cóc Pro Voice · Android Offline Edition</string>
+    <string name="status_message">Chưa tích hợp runtime VieNeu-TTS v3 Nano.</string>
     <string name="open_settings">Mở cài đặt TTS Android</string>
-    <string name="privacy">Không tải bản ghi riêng tư hay mô hình giọng lên GitHub.</string>
+    <string name="privacy">Mẫu giọng được lưu cục bộ.</string>
 </resources>
