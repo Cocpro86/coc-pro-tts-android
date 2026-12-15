@@ -21,7 +21,7 @@ internal class OnlineVoice(context: Context) {
         require(url.protocol == "https" && url.host.isNotBlank() && url.userInfo == null &&
             url.path.isEmpty() && url.query == null && url.ref == null) { "Nhập địa chỉ HTTPS gốc của VPS." }
         require(token.length >= 32 && token.length <= 256 && token.none { it.isWhitespace() }) { "Mã truy cập không hợp lệ." }
-        require(!ready || (url.toString() == this.origin && token == this.token)) {
+        require((!ready && prefs.getString("pending", "").orEmpty().isEmpty()) || (url.toString() == this.origin && token == this.token)) {
             "Xóa giọng trên máy chủ cũ trước khi đổi kết nối."
         }
         check(prefs.edit().putString("origin", url.toString()).putString("token", token).commit())
