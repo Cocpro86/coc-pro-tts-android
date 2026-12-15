@@ -11,8 +11,8 @@ android {
         applicationId = "com.cocpro.tts"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-dev"
+        versionCode = 3
+        versionName = "0.2.1-auto-reference"
     }
 
     buildTypes {
