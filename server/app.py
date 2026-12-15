@@ -90,9 +90,9 @@ async def create_voice(voice_id: str, request: Request):
     from starlette.concurrency import run_in_threadpool
     def create():
         with lock:
-            if not target.exists() and len(list(ROOT.glob("*.wav"))) >= 32:
+            if not target.exists() and len([p for p in ROOT.glob("*.wav") if not p.name.endswith(".tmp.wav")]) >= 32:
                 raise HTTPException(409, "Voice limit reached; delete an unused voice")
-            temp = ROOT / (voice_id + ".tmp")
+            temp = ROOT / (voice_id + ".tmp.wav")
             try:
                 temp.write_bytes(data)
                 os.chmod(temp, 0o600)
