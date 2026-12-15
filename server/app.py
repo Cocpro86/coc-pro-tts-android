@@ -57,13 +57,9 @@ def verify_wav(data):
 def generate(reference, text, rate=1.0):
     import numpy as np
     tts = model()
-    samples = np.asarray(tts.infer(text=text, ref_audio=str(reference)), dtype=np.float32).squeeze()
+    samples = np.asarray(tts.infer(text=text, ref_audio=str(reference), speed=rate), dtype=np.float32).squeeze()
     if samples.ndim != 1 or not samples.size or not np.all(np.isfinite(samples)):
         raise RuntimeError("Invalid model output")
-    # Preserve native pitch at normal rate. Resampling here changes pitch at other rates.
-    # Until a time-stretch implementation is verified, accept only normal speed.
-    if rate != 1:
-        raise ValueError("Only normal speed is supported")
     if samples.size > MAX_PCM // 2:
         raise RuntimeError("Audio exceeds limit")
     pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
@@ -106,6 +102,7 @@ async def create_voice(voice_id: str, request: Request):
 
 class Speech(BaseModel):
     text: str = Field(min_length=1, max_length=300)
+    speed: float = Field(default=1.0, ge=0.5, le=2.0, allow_inf_nan=False)
 
 @app.post("/voices/{voice_id}/synthesize", dependencies=[Depends(auth)])
 def synthesize(voice_id: str, request: Speech):
@@ -113,7 +110,7 @@ def synthesize(voice_id: str, request: Speech):
     with lock:
         if not target.is_file():
             raise HTTPException(404, "Voice not registered")
-        pcm = generate(target, request.text)
+        pcm = generate(target, request.text, request.speed)
     return Response(pcm, media_type="application/octet-stream")
 
 @app.delete("/voices/{voice_id}", dependencies=[Depends(auth)])
