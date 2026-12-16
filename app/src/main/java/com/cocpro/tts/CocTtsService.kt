@@ -40,10 +40,11 @@ class CocTtsService : TextToSpeechService() {
                 callback.error(TextToSpeech.ERROR_INVALID_REQUEST); return
             }
             val segments = VietnameseText.segments(request.charSequenceText, 240)
+            val speed = (request.speechRate / 100f).coerceIn(0.5f, 2f)
             val audio = sequence {
                 for (segment in segments) {
                     if (cancelled.get()) break
-                    val pcm = client.synthesize(segment)
+                    val pcm = client.synthesize(segment, speed)
                     if (cancelled.get()) break
                     yield(OnlineVoice.floats(pcm) to 24000)
                 }
