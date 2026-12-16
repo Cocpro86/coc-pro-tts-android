@@ -71,6 +71,20 @@ def generate(reference, text, rate=1.0):
 def health():
     return {"model": "v3nano", "api": 1, "loaded": engine is not None}
 
+@app.get("/voices", dependencies=[Depends(auth)])
+def list_voices():
+    # Single-owner API: expose IDs only, never reference audio or filesystem paths.
+    with lock:
+        ids = []
+        for path in ROOT.glob("*.wav"):
+            try:
+                voice_id = str(uuid.UUID(path.stem))
+            except ValueError:
+                continue
+            if voice_id == path.stem and path.is_file() and not path.is_symlink():
+                ids.append(voice_id)
+    return {"voices": sorted(ids)}
+
 @app.put("/voices/{voice_id}", dependencies=[Depends(auth)])
 async def create_voice(voice_id: str, request: Request):
     # Stream and bound input before loading the model. Explicit consent required.
