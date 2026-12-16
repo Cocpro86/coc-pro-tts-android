@@ -31,10 +31,10 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "package: name='vn.cocpro.voice'"
           mkdir -p dist
-          cp "$apk" dist/CocProVoice-v1.0.0-preview-debug.apk
+          cp "$apk" dist/CocProVoice-v1.0.1-preview-debug.apk
           sha256sum dist/*.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: CocProVoice-v1.0.0-preview-debug
-          path: dist/CocProVoice-v1.0.0-preview-debug.apk
+          name: CocProVoice-v1.0.1-preview-debug
+          path: dist/CocProVoice-v1.0.1-preview-debug.apk
           if-no-files-found: error

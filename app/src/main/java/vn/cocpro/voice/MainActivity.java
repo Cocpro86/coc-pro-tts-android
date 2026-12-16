@@ -80,11 +80,16 @@ public class MainActivity extends Activity {
   speed.setProgress(getPreferences(0).getInt("rate",50));
   Button play=button("▶ Đọc văn bản",true);add(root,play);play.setOnClickListener(v->speak());
   Button stop=button("■ Dừng đọc",false);add(root,stop);stop.setOnClickListener(v->{if(tts!=null)tts.stop();update("Đã dừng đọc.");});
+  Button settings=button("Cài đặt giọng đọc hệ thống",false);add(root,settings);
+  settings.setOnClickListener(v->{try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}});
   add(root,text("NGHE THỬ FILE GIỌNG",17,fg,true));
   sampleLabel=text("Chưa chọn MP3/WAV",14,muted,false);add(root,sampleLabel);
   Button pick=button("Chọn MP3 hoặc WAV",false);add(root,pick);
   pick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("audio/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_AUDIO);});
   Button listen=button("▶ Nghe thử file đã chọn",false);add(root,listen);listen.setOnClickListener(v->previewFile());
+  Button stopSample=button("Dừng nghe thử",false);add(root,stopSample);stopSample.setOnClickListener(v->{if(preview!=null){preview.release();preview=null;}update("Đã dừng nghe thử.");});
+  String savedSample=getPreferences(0).getString("sample_uri","");
+  if(!savedSample.isEmpty()){sample=Uri.parse(savedSample);sampleLabel.setText("Đã lưu: "+sample.getLastPathSegment());}
   add(root,text("Lưu ý: File MP3/WAV hiện chỉ dùng để nghe thử. Chưa nhân bản giọng hoặc đăng ký thành giọng hệ thống Android.",13,muted,false));
   add(root,text("CÓC PRO CLOUD",17,fg,true));
   add(root,text("Cổng Cloud dùng chung đã có mã nguồn. Đăng nhập Firebase và phân tích giọng trực tuyến sẽ được bật sau khi cấu hình ứng dụng Voice trong Firebase.",14,muted,false));
@@ -109,10 +114,11 @@ public class MainActivity extends Activity {
   for(int i=0;i<voices.size();i++)if(voices.get(i).getName().equals(saved)){voiceSpinner.setSelection(i);break;}
  }
  private void speak(){
+  if(preview!=null){preview.release();preview=null;}
   if(!ready||tts==null){update("Bộ đọc chưa sẵn sàng.");return;}
   String value=input.getText().toString().trim();
   if(value.isEmpty()){update("Hãy nhập văn bản.");return;}
-  if(!voices.isEmpty()&&voiceSpinner.getSelectedItemPosition()<voices.size()){
+  if(!voices.isEmpty()&&voiceSpinner.getSelectedItemPosition()>=0&&voiceSpinner.getSelectedItemPosition()<voices.size()){
    Voice voice=voices.get(voiceSpinner.getSelectedItemPosition());
    tts.setVoice(voice);getPreferences(0).edit().putString("voice",voice.getName()).apply();
   }
@@ -134,6 +140,7 @@ public class MainActivity extends Activity {
   update("Đang đọc văn bản bằng giọng Android.");
  }
  private void previewFile(){
+  if(tts!=null)tts.stop();
   if(sample==null){update("Chọn file MP3/WAV để nghe thử.");return;}
   try{
    if(preview!=null){preview.release();preview=null;}
@@ -146,7 +153,9 @@ public class MainActivity extends Activity {
  @Override protected void onActivityResult(int req,int result,Intent data){
   super.onActivityResult(req,result,data);
   if(req==PICK_AUDIO&&result==RESULT_OK&&data!=null&&data.getData()!=null){
-   sample=data.getData();sampleLabel.setText("Đã chọn: "+sample.getLastPathSegment());update("Đã tải file để nghe thử.");
+   sample=data.getData();
+   try{getContentResolver().takePersistableUriPermission(sample,Intent.FLAG_GRANT_READ_URI_PERMISSION);getPreferences(0).edit().putString("sample_uri",sample.toString()).apply();}catch(SecurityException e){getPreferences(0).edit().remove("sample_uri").apply();}
+   sampleLabel.setText("Đã chọn: "+sample.getLastPathSegment());update("Đã tải file để nghe thử.");
   }
  }
  @Override protected void onDestroy(){if(tts!=null){tts.stop();tts.shutdown();tts=null;}if(preview!=null){preview.release();preview=null;}super.onDestroy();}
