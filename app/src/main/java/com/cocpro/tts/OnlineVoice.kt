@@ -77,10 +77,10 @@ internal class OnlineVoice(context: Context) {
         return pcm
     }
 
-    fun synthesize(text: String): ByteArray {
+    fun synthesize(text: String, speed: Float = 1f): ByteArray {
         require(ready && text.isNotBlank() && text.length <= 300)
         return request("/voices/" + voiceId + "/synthesize", "POST",
-            JSONObject().put("text", text).toString().toByteArray(Charsets.UTF_8), "application/json").also { validate(it) }
+            JSONObject().put("text", text).put("speed", speed.coerceIn(0.5f, 2f).toDouble()).toString().toByteArray(Charsets.UTF_8), "application/json").also { validate(it) }
     }
 
     fun delete() {
