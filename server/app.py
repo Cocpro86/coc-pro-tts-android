@@ -2,10 +2,12 @@
 import io
 import os
 import secrets
+import subprocess
 import threading
 import uuid
 import wave
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, Request, HTTPException, Depends
 from fastapi.responses import Response
@@ -115,6 +117,7 @@ async def create_voice(voice_id: str, request: Request):
     return await run_in_threadpool(create)
 
 class Speech(BaseModel):
+    format: Literal["pcm", "mp3"] = "pcm"
     text: str = Field(min_length=1, max_length=300)
     speed: float = Field(default=1.0, ge=0.5, le=2.0, allow_inf_nan=False)
 
@@ -125,6 +128,18 @@ def synthesize(voice_id: str, request: Speech):
         if not target.is_file():
             raise HTTPException(404, "Voice not registered")
         pcm = generate(target, request.text, request.speed)
+    if request.format == "mp3":
+        try:
+            encoded = subprocess.run(
+                ["ffmpeg", "-nostdin", "-v", "error", "-f", "s16le", "-ar", "24000", "-ac", "1",
+                 "-i", "pipe:0", "-c:a", "libmp3lame", "-b:a", "96k", "-f", "mp3", "pipe:1"],
+                input=pcm, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True,
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            raise HTTPException(503, "MP3 encoder unavailable")
+        if not encoded or len(encoded) > MAX_PCM:
+            raise HTTPException(500, "Invalid MP3 output")
+        return Response(encoded, media_type="audio/mpeg")
     return Response(pcm, media_type="application/octet-stream")
 
 @app.delete("/voices/{voice_id}", dependencies=[Depends(auth)])
