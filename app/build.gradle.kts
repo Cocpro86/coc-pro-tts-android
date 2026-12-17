@@ -11,8 +11,8 @@ android {
         applicationId = "com.cocpro.tts"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.2.2-nano-preview"
+        versionCode = 6
+        versionName = "0.3.1-cloud-preview"
     }
 
     buildTypes {

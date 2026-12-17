@@ -1,0 +1,6 @@
+private-voices/
+.env
+.venv/
+__pycache__/
+*.wav
+*.mp3

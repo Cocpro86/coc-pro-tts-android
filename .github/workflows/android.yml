@@ -56,12 +56,12 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.cocpro.tts'"
-          cp "$APK" CocProVoice-preview.apk
-          sha256sum CocProVoice-preview.apk > SHA256SUMS.txt
+          cp "$APK" CocProVoice-online-preview.apk
+          sha256sum CocProVoice-online-preview.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: CocProVoice-Android-preview
+          name: CocProVoice-Online-preview
           path: |
-            CocProVoice-preview.apk
+            CocProVoice-online-preview.apk
             SHA256SUMS.txt
           if-no-files-found: error
