@@ -97,7 +97,8 @@ public class MainActivity extends Activity {
   tts=new TextToSpeech(this,result->runOnUiThread(()->{
    ready=result==TextToSpeech.SUCCESS;
    if(!ready){update("Không kết nối được bộ đọc Android. Kiểm tra cài đặt TTS.");return;}
-   tts.setLanguage(new Locale("vi","VN"));update("Đã sẵn sàng. Chọn giọng và nhấn Đọc.");
+   int language=tts.setLanguage(new Locale("vi","VN"));
+   if(language<TextToSpeech.LANG_AVAILABLE){ready=false;update("Bộ đọc chưa có dữ liệu tiếng Việt. Hãy cài giọng tiếng Việt trong cài đặt TTS.");}else update("Đã sẵn sàng. Chọn giọng và nhấn Đọc.");
    populateVoices();
   }));
  }
@@ -107,7 +108,7 @@ public class MainActivity extends Activity {
   Collections.sort(voices,Comparator.comparing(Voice::getName));
   List<String> names=new ArrayList<>();
   for(Voice v:voices)names.add(v.getName()+(v.isNetworkConnectionRequired()?" (online)":" (offline)"));
-  if(names.isEmpty())names.add("Giọng tiếng Việt mặc định (nếu có)");
+  if(names.isEmpty())names.add(ready?"Giọng tiếng Việt mặc định":"Chưa có giọng tiếng Việt");
   ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,names);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
   voiceSpinner.setAdapter(adapter);
   String saved=getPreferences(0).getString("voice","");
@@ -115,12 +116,12 @@ public class MainActivity extends Activity {
  }
  private void speak(){
   if(preview!=null){preview.release();preview=null;}
-  if(!ready||tts==null){update("Bộ đọc chưa sẵn sàng.");return;}
+  if(!ready||tts==null){update("Bộ đọc tiếng Việt chưa sẵn sàng. Kiểm tra cài đặt TTS và mở lại ứng dụng.");return;}
   String value=input.getText().toString().trim();
   if(value.isEmpty()){update("Hãy nhập văn bản.");return;}
   if(!voices.isEmpty()&&voiceSpinner.getSelectedItemPosition()>=0&&voiceSpinner.getSelectedItemPosition()<voices.size()){
    Voice voice=voices.get(voiceSpinner.getSelectedItemPosition());
-   tts.setVoice(voice);getPreferences(0).edit().putString("voice",voice.getName()).apply();
+   if(tts.setVoice(voice)!=TextToSpeech.SUCCESS){update("Không chọn được giọng này. Hãy chọn giọng khác.");return;}getPreferences(0).edit().putString("voice",voice.getName()).apply();
   }
   tts.setSpeechRate((speed.getProgress()+50)/100f);
   tts.stop();
@@ -146,9 +147,10 @@ public class MainActivity extends Activity {
    if(preview!=null){preview.release();preview=null;}
    preview=new MediaPlayer();preview.setDataSource(this,sample);
    preview.setOnPreparedListener(p->{p.start();update("Đang nghe thử file giọng...");});
-   preview.setOnCompletionListener(p->update("Đã nghe xong file."));
+   preview.setOnCompletionListener(p->{if(preview==p){preview=null;p.release();update("Đã nghe xong file.");}});
+   preview.setOnErrorListener((p,what,extra)->{if(preview==p){preview=null;p.release();update("Lỗi phát file âm thanh: "+what+"/"+extra);}return true;});
    preview.prepareAsync();
-  }catch(Exception e){update("Không mở được file này.");}
+  }catch(Exception e){if(preview!=null){preview.release();preview=null;}update("Không mở được file này. Hãy chọn lại file.");}
  }
  @Override protected void onActivityResult(int req,int result,Intent data){
   super.onActivityResult(req,result,data);
