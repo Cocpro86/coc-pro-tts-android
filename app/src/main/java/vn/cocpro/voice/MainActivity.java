@@ -94,13 +94,29 @@ public class MainActivity extends Activity {
   add(root,text("CÓC PRO CLOUD",17,fg,true));
   add(root,text("Cổng Cloud dùng chung đã có mã nguồn. Đăng nhập Firebase và phân tích giọng trực tuyến sẽ được bật sau khi cấu hình ứng dụng Voice trong Firebase.",14,muted,false));
   state=text("Đang khởi động bộ đọc Android...",13,accent,false);add(root,state);
+  String engine=selectExternalEngine();
+  if(engine==null){update("Chưa có bộ đọc TTS bên ngoài. Hãy cài bộ đọc hỗ trợ tiếng Việt.");return;}
   tts=new TextToSpeech(this,result->runOnUiThread(()->{
    ready=result==TextToSpeech.SUCCESS;
    if(!ready){update("Không kết nối được bộ đọc Android. Kiểm tra cài đặt TTS.");return;}
    int language=tts.setLanguage(new Locale("vi","VN"));
    if(language<TextToSpeech.LANG_AVAILABLE){ready=false;update("Bộ đọc chưa có dữ liệu tiếng Việt. Hãy cài giọng tiếng Việt trong cài đặt TTS.");}else update("Đã sẵn sàng. Chọn giọng và nhấn Đọc.");
    populateVoices();
-  }));
+  }),engine);
+ }
+ private String selectExternalEngine(){
+  Intent query=new Intent("android.intent.action.TTS_SERVICE");
+  List<android.content.pm.ResolveInfo> engines=getPackageManager().queryIntentServices(query,0);
+  String preferred=android.provider.Settings.Secure.getString(getContentResolver(),"tts_default_synth");
+  String fallback=null;
+  for(android.content.pm.ResolveInfo info:engines){
+   if(info.serviceInfo==null)continue;
+   String name=info.serviceInfo.packageName;
+   if(getPackageName().equals(name))continue;
+   if(name.equals(preferred))return name;
+   if(fallback==null||name.compareTo(fallback)<0)fallback=name;
+  }
+  return fallback;
  }
  private void populateVoices(){
   voices.clear();
