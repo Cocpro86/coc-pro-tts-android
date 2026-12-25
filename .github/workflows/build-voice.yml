@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -35,6 +38,7 @@ jobs:
           sha256sum dist/*.apk
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: CocProVoice-v1.0.1-preview-debug
           path: dist/CocProVoice-v1.0.1-preview-debug.apk
           if-no-files-found: error
